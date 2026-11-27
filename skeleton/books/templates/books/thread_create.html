@@ -4,7 +4,7 @@
 <div class="container my-5">
   <h1>쓰레드 작성</h1>
   <hr>
-  <form method="POST" enctype="multipart/form-data">
+  <form method="POST" enctype="multipart/form-data" id="thread-form">
     {% csrf_token %}
     {{ form.non_field_errors }}
     <div class="mb-3">
@@ -23,9 +23,39 @@
       {{ form.reading_date.errors }}
     </div>
     <div class="d-flex flex-row justify-content-start align-items-center gap-2">
-      <button type="submit" class="btn btn-outline-success">전송</button>
-      <a href="{% url 'books:detail' book.pk %}" class="btn btn-outline-danger">취소</a>  
+      <button type="submit" class="btn btn-outline-success" id="thread-submit-btn">전송</button>
+      <a href="{% url 'books:detail' book.pk %}" class="btn btn-outline-danger" id="thread-cancel-btn">취소</a>
     </div>
   </form>
+
+  <!-- AI 커버 이미지 생성 중 로딩 표시 -->
+  <div id="thread-loading" class="alert alert-success d-none mt-4 d-flex align-items-center gap-3" role="status">
+    <div class="spinner-border text-success" aria-hidden="true"></div>
+    <div>
+      <div class="fw-semibold">AI가 쓰레드 커버 이미지를 생성하고 있습니다...</div>
+      <small class="text-muted">약 30초 정도 걸릴 수 있습니다. 페이지를 닫지 마세요. (<span id="thread-loading-sec">0</span>초 경과)</small>
+    </div>
+  </div>
 </div>
 {% endblock content %}
+
+{% block script %}
+<script>
+  const threadForm = document.querySelector('#thread-form')
+  threadForm.addEventListener('submit', () => {
+    // 일반 form 제출은 그대로 진행하고, 중복 제출만 막고 로딩 표시
+    const submitBtn = document.querySelector('#thread-submit-btn')
+    submitBtn.disabled = true
+    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>생성 중...'
+    document.querySelector('#thread-cancel-btn').classList.add('disabled')
+
+    const loading = document.querySelector('#thread-loading')
+    loading.classList.remove('d-none')
+    const secEl = document.querySelector('#thread-loading-sec')
+    const start = Date.now()
+    setInterval(() => {
+      secEl.textContent = Math.floor((Date.now() - start) / 1000)
+    }, 1000)
+  })
+</script>
+{% endblock script %}
