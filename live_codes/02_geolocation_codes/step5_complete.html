@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>STEP 5 - 완성 코드</title>
+</head>
+<body>
+  <!-- 위치 불러오기 버튼 / 위도·경도 표시 / 에러 메시지 표시 -->
+  <button id="load-btn">내 위치 가져오기</button>
+  <p id="location"></p>
+  <p id="error"></p>
+
+  <!-- 검색 키워드 입력창 -->
+  <input id="keyword" />
+  <!-- 검색 입력창 옆에 체크박스 추가 (체크하면 내 위치 주변에서 검색) -->
+  <label><input type="checkbox" id="nearby" /> 내 주변 검색하기</label>
+
+  <!-- 지도를 보여줄 iframe -->
+  <iframe id="map" width="800" height="500"></iframe>
+
+  <!-- jsdiff 라이브러리 불러오기 (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/diff@7.0.0/dist/diff.min.js"></script>
+
+  <script>
+  // 결과를 표시할 p 태그 선택
+  const locationP = document.querySelector('#location')
+  const errorP = document.querySelector('#error')
+
+  // 위도, 경도를 저장할 변수
+  let lat = null
+  let lng = null
+
+  // 위치를 가져오는 데 성공했을 때 실행할 함수
+  // 위도, 경도를 저장하고 화면에 표시
+  const successCallback = (pos) => {
+    lat = pos.coords.latitude
+    lng = pos.coords.longitude
+    locationP.textContent = `Lat: ${lat}, Lng: ${lng}`
+    updateMap() // 위치를 얻으면 바로 지도 표시
+  }
+  // 실패했을 때 (권한 거부 등) 실행할 함수
+  // 에러 메시지를 화면에 표시
+  const errorCallback = (err) => {
+    errorP.textContent = err.message
+  }
+
+  // 현재 위치를 요청하는 함수 (성공 / 실패 시 실행할 함수를 넘겨줌)
+  const loadLocation = () => {
+    navigator.geolocation.getCurrentPosition(
+      successCallback, errorCallback
+    )
+  }
+
+  // 버튼을 클릭하면 loadLocation 함수 실행
+  document.querySelector('#load-btn')
+    .addEventListener('click', loadLocation)
+
+  // 지도를 보여줄 iframe 선택
+  const mapFrame = document.querySelector('#map')
+
+  // 키워드 저장 변수
+  let keyword = ''
+  let prevKeyword = '' // 마지막으로 지도를 갱신한 키워드
+
+  // 입력할 때마다 지도 갱신 "시도"
+  const handleInput = (e) => {
+    keyword = e.target.value
+    tryUpdateMap() // 키워드가 충분히 바뀌었을 때만 지도 갱신
+  }
+  // 입력창에 입력(input)이 일어나면 handleInput 함수 실행
+  document.querySelector('#keyword')
+    .addEventListener('input', handleInput)
+
+  // '내 주변 검색하기' 체크박스 선택
+  const nearbyCheck = document.querySelector('#nearby')
+
+  // diff로 키워드 변화 판단 및 지도 갱신 시도
+  const tryUpdateMap = () => {
+    // 이전 키워드와 지금 키워드를 글자 단위로 비교
+    const changes = Diff.diffChars(prevKeyword, keyword)
+    const diffCount = changes
+    // 추가 되었거나 제거된 문자열만 filter
+    .filter(function (char) {
+      return char.added || char.removed
+    })
+    // 총 변경 단어 수를 count
+    .reduce(function(sum, char) {
+      return sum + char.count
+    }, 0)
+
+    // 바뀐 글자 수가 기준 이상일 때만 지도 갱신, 아니면 안내 메시지 표시
+    const threshold = 2 // 최소 두 글자 이상 바뀌어야 지도 업데이트
+    if (diffCount >= threshold) {
+      updateMap()
+    } else {
+      errorP.textContent = '키워드가 크게 바뀌지 않았습니다.'
+    }
+  }
+
+  // iframe 지도 업데이트
+  const updateMap = () => {
+    // 공통 주소 : z=14 (확대 수준), output=embed (iframe 에 넣을 수 있는 형태)
+    const baseUrl =
+      `https://maps.google.com/maps?z=14&output=embed`
+    // 검색어+체크: q+ll / 검색어만: q / 없으면: ll
+    // iframe 의 src(주소)를 바꾸면 그 주소의 지도가 표시됨
+    if (keyword.trim() && nearbyCheck.checked) {
+      mapFrame.src = baseUrl
+        + `&q=${keyword}&ll=${lat},${lng}`          // 내 위치 기준으로 검색
+    } else if (keyword.trim()) {
+      mapFrame.src = baseUrl + `&q=${keyword}`      // 검색한 장소를 표시
+    } else {
+      mapFrame.src = baseUrl + `&ll=${lat},${lng}`  // 내 위치를 지도 중심으로
+    }
+    // 다음 비교를 위해 지금 키워드를 기억하고, 안내 메시지는 지우기
+    prevKeyword = keyword
+    errorP.textContent = ''
+  }
+
+  // 체크 상태가 바뀌면(change) 바로 지도 갱신
+  nearbyCheck.addEventListener('change', updateMap)
+
+  // 페이지가 열리면 바로 현재 위치 불러오기 (버튼을 누르지 않아도 지도 표시)
+  loadLocation()
+  </script>
+</body>
+</html>

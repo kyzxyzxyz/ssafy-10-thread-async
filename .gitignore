@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Django
+db.sqlite3
+media/
+skeleton/books/cache/
+
+# Secrets
+.env
+
+# 명세서 (대외비) / 로컬 설정
+*.pdf
+.claude/
+.vscode/
+.ipynb_checkpoints/

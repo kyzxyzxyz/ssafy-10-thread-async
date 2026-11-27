@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <h1>{{ person.username }}님의 프로필</h1>
+  <hr>
+
+  {% if person.profile_img %}
+    <img src="{{ person.profile_img.url }}" alt="프로필 사진" style="width:200px; height:200px; object-fit: cover; border-radius: 50%; margin-bottom:3rem;">
+  {% endif %}
+  
+  <p>아이디: {{ person.username }}</p>
+  <p>이메일: {{ person.email }}</p>
+  <p>이름: {{ person.last_name }}{{ person.first_name }}</p>
+  <p>성별: {{ person.get_gender_display }}</p>
+  <p>나이: {{ person.age }}</p>
+  <p>주간 평균 독서 시간: {{ person.weekly_avg_reading_time }}시간</p>
+  <p>연간 독서량: {{ person.annual_reading_amount }}권</p>
+  <p>관심 장르: 
+    {% for category in person.interested_genres.all %}
+      <li>{{ category.name }}</li>
+    {% empty %}
+      없음
+    {% endfor %}
+  </p>
+  <hr>
+  <div class="d-flex flex-row justify-content-between align-items-center">
+    <div>
+      팔로잉 : <span id="followings-count">{{ person.followings.count }}</span> /
+      팔로워 : <span id="followers-count">{{ person.followers.count }}</span>
+    </div>
+    {% if user.is_authenticated and user != person %}
+      <form id="follow-form" data-user-id="{{ person.pk }}">
+        {% csrf_token %}
+        {% if user in person.followers.all %}
+          <input type="submit" value="Unfollow" class="btn btn-outline-secondary" id="follow-btn">
+        {% else %}
+          <input type="submit" value="Follow" class="btn btn-success" id="follow-btn">
+        {% endif %}
+      </form>
+    {% endif %}
+  </div>
+  <hr>
+  <h2>{{ person.username }}님의 쓰레드 목록</h2>
+  <ul>
+    {% for thread in person.thread_set.all %}
+      <li>
+        <a href="{% url 'books:thread_detail' thread.book.pk thread.pk %}">
+          {{ thread.title }}
+        </a>
+        - 좋아요: {{ thread.likes.count }}
+      </li>
+    {% empty %}
+      <li>작성된 쓰레드가 없습니다.</li>
+    {% endfor %}
+  </ul>
+
+  {% if user == person %}
+    <!-- 사용자 맞춤 추천 (F1005) -->
+    <hr>
+    <h2>{{ person.username }}님을 위한 추천 도서 <small class="text-muted fs-6" data-method-for="user-recommend-list"></small></h2>
+    <p class="text-muted small">작성한 쓰레드와 좋아요한 쓰레드의 도서, 관심 장르를 바탕으로 추천합니다.</p>
+    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-3 mb-5" id="user-recommend-list"></div>
+  {% endif %}
+{% endblock content %}
+
+{% block script %}
+{% load static %}
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script src="{% static 'js/recommend.js' %}"></script>
+<script>
+  const userRecommendList = document.querySelector('#user-recommend-list')
+  if (userRecommendList) {
+    renderRecommendations(userRecommendList, "{% url 'books:recommend_user' %}")
+  }
+
+  const followForm = document.querySelector('#follow-form')
+
+  if (followForm) {
+    const csrftoken = followForm.querySelector('[name=csrfmiddlewaretoken]').value
+
+    followForm.addEventListener('submit', (event) => {
+      event.preventDefault()
+      const userId = event.currentTarget.dataset.userId
+
+      axios({
+        method: 'post',
+        url: `/accounts/${userId}/follow/`,
+        headers: { 'X-CSRFToken': csrftoken },
+      })
+        .then((response) => {
+          const { is_followed, followers_count, followings_count } = response.data
+          const followBtn = document.querySelector('#follow-btn')
+
+          if (is_followed) {
+            followBtn.value = 'Unfollow'
+            followBtn.className = 'btn btn-outline-secondary'
+          } else {
+            followBtn.value = 'Follow'
+            followBtn.className = 'btn btn-success'
+          }
+          document.querySelector('#followers-count').textContent = followers_count
+          document.querySelector('#followings-count').textContent = followings_count
+        })
+        .catch((error) => {
+          console.error(error)
+          alert(error.response?.data?.error || '요청 처리 중 오류가 발생했습니다.')
+        })
+    })
+  }
+</script>
+{% endblock script %}

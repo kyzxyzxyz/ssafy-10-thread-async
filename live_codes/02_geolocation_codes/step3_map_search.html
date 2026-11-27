@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>STEP 3 - iframe 지도 + 키워드 검색</title>
+</head>
+<body>
+  <!-- 위치 불러오기 버튼 / 위도·경도 표시 / 에러 메시지 표시 -->
+  <button id="load-btn">내 위치 가져오기</button>
+  <p id="location"></p>
+  <p id="error"></p>
+
+  <!-- 검색 키워드 입력창 -->
+  <input id="keyword" />
+
+  <!-- 지도를 보여줄 iframe -->
+  <iframe id="map" width="800" height="500"></iframe>
+
+  <script>
+  // 결과를 표시할 p 태그 선택
+  const locationP = document.querySelector('#location')
+  const errorP = document.querySelector('#error')
+
+  // 위도, 경도를 저장할 변수
+  let lat = null
+  let lng = null
+
+  // 위치를 가져오는 데 성공했을 때 실행할 함수
+  // 위도, 경도를 저장하고 화면에 표시
+  const successCallback = (pos) => {
+    lat = pos.coords.latitude
+    lng = pos.coords.longitude
+    locationP.textContent = `Lat: ${lat}, Lng: ${lng}`
+    updateMap() // 위치를 얻으면 바로 지도 표시
+  }
+  // 실패했을 때 (권한 거부 등) 실행할 함수
+  // 에러 메시지를 화면에 표시
+  const errorCallback = (err) => {
+    errorP.textContent = err.message
+  }
+
+  // 현재 위치를 요청하는 함수 (성공 / 실패 시 실행할 함수를 넘겨줌)
+  const loadLocation = () => {
+    navigator.geolocation.getCurrentPosition(
+      successCallback, errorCallback
+    )
+  }
+
+  // 버튼을 클릭하면 loadLocation 함수 실행
+  document.querySelector('#load-btn')
+    .addEventListener('click', loadLocation)
+
+  // 지도를 보여줄 iframe 선택
+  const mapFrame = document.querySelector('#map')
+
+  // 입력한 키워드를 저장할 변수
+  let keyword = ''
+  // 입력창에 글자를 입력할 때마다 실행할 함수
+  // 입력한 값을 저장하고 지도 갱신
+  const handleInput = (e) => {
+    keyword = e.target.value
+    updateMap()
+  }
+  // 입력창에 입력(input)이 일어나면 handleInput 함수 실행
+  document.querySelector('#keyword')
+    .addEventListener('input', handleInput)
+
+  // iframe 지도 업데이트
+  const updateMap = () => {
+    // 공통 주소 : z=14 (확대 수준), output=embed (iframe 에 넣을 수 있는 형태)
+    const baseUrl =
+      `https://maps.google.com/maps?z=14&output=embed`
+    // 검색어가 있으면 q(검색어), 없으면 ll(위도·경도)
+    // iframe 의 src(주소)를 바꾸면 그 주소의 지도가 표시됨
+    if (keyword.trim()) {
+      // 검색어(앞뒤 공백 제거)가 있으면 : q 에 검색어 → 검색한 장소를 표시
+      mapFrame.src = baseUrl + `&q=${keyword}`
+    } else {
+      // 검색어가 없으면 : ll 에 위도,경도 → 내 위치를 지도 중심으로
+      mapFrame.src = baseUrl + `&ll=${lat},${lng}`
+    }
+  }
+  </script>
+</body>
+</html>

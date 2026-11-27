@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>STEP 4 - jsdiff</title>
+  <!-- 추가된 글자(초록), 삭제된 글자(빨간 취소선) 스타일 -->
+  <style>
+    .add { color: green; }
+    .removed { color: red; text-decoration: line-through; }
+  </style>
+</head>
+<body>
+  <!-- 비교 결과를 보여줄 영역 -->
+  <div id="result"></div>
+
+  <!-- jsdiff 라이브러리 불러오기 (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/diff@7.0.0/dist/diff.min.js"></script>
+
+  <script>
+  // CDN 이 잘 불러와졌는지 확인 (함수가 출력되면 성공)
+  console.log(Diff.diffChars)  // 전역 객체 Diff 사용
+
+  // 비교할 두 문자열을 글자 단위로 비교
+  // 결과(changes) : { value, added, removed, count } 객체들의 배열
+  const oldStr = '변경 전'
+  const newStr = '변경 후 추가'
+  const changes = Diff.diffChars(oldStr, newStr)
+
+  // <div id="result"></div> 안에 결과 그리기
+  const result = document.querySelector('#result')
+
+  // 비교 결과 하나하나를 span 태그로 만들어 화면에 추가
+  changes.forEach((change) => {
+    const span = document.createElement('span')
+    span.textContent = change.value
+    if (change.added) span.classList.add('add')         // 추가된 글자 → 초록
+    if (change.removed) span.classList.add('removed')   // 삭제된 글자 → 빨간 취소선
+    result.appendChild(span)
+  })
+
+  // diffChars 활용 2
+  // 바뀐(추가 + 삭제) 글자가 총 몇 개인지 계산
+  const diffCount = changes
+    // 추가 되었거나 제거된 문자열만 filter
+    .filter(function (char) {
+      return char.added || char.removed
+    })
+    // 총 변경 단어 수를 count
+    .reduce(function(sum, char) {
+      return sum + char.count
+    }, 0)
+
+  console.log(diffCount) // 결과 확인용
+  </script>
+</body>
+</html>

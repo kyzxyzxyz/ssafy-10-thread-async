@@ -1,0 +1,140 @@
+# 10-pjt : Django 비동기 요청과 응답
+
+AI 기반 도서 분석과 창작 지원 통합 솔루션 서비스 **ThRead** 의 10회차 관통 프로젝트입니다.
+JavaScript(Axios) 클라이언트가 Django 서버에 직접 요청을 보내 **새로고침 없이** 데이터를 주고받도록 구현했습니다.
+
+## 실행 방법
+
+```bash
+cd skeleton
+python -m venv venv
+source venv/Scripts/activate        # Windows Git Bash (PowerShell: venv\Scripts\Activate.ps1)
+pip install -r requirements.txt
+cp .env.sample .env                 # GMS_KEY 입력 (없어도 동작, 아래 F1005 참고)
+python manage.py migrate
+python manage.py loaddata categories.json books.json
+python manage.py runserver
+```
+
+테스트: `python manage.py test books`
+
+## 요구사항 구현 현황
+
+| 번호 | 요구사항 | 우선순위 | 상태 |
+| --- | --- | --- | --- |
+| NF1001 | Git 활용 프로젝트 관리 | 필수 | ✅ |
+| F1001 | 유저 팔로우 | 필수 | ✅ |
+| F1002 | 쓰레드 좋아요 | 필수 | ✅ |
+| F1003 | 댓글 작성 및 삭제 | 필수 | ✅ |
+| F1004 | 도서 분류 필터링 | 필수 | ✅ |
+| F1005 | AI 도서 추천 | 심화 | ✅ |
+
+## 주요 기능
+
+### F1001 유저 팔로우 — `POST /accounts/<user_pk>/follow/`
+- `accounts/views.py` `follow` : 팔로우 토글 후 `{is_followed, followers_count, followings_count}` JSON 응답
+- 비로그인 401, 자기 자신 팔로우 시 400 응답
+- `profile.html` : 팔로잉/팔로워 수와 Follow/Unfollow 버튼 출력, 버튼 클릭 시 Axios 로 요청 후 DOM 만 갱신
+- 본인 프로필에서는 팔로우 버튼이 보이지 않음
+
+### F1002 쓰레드 좋아요 — `POST /books/<book_pk>/thread/<thread_pk>/likes/`
+- `likes` view : 좋아요 토글 후 `{is_liked, likes_count}` JSON 응답 (비로그인 401)
+- `thread_detail.html` : 좋아요 수 / 좋아요·좋아요 취소 버튼을 비동기로 갱신
+
+### F1003 댓글 작성 및 삭제
+- `POST /books/<book_pk>/comment/<thread_pk>/create/` : `CommentForm` 검증 후 생성, 201 + 댓글 JSON 응답
+- `POST /books/<book_pk>/comment/<comment_pk>/delete/` : 작성자만 삭제 가능 (타인 403)
+- 새 댓글은 `insertAdjacentHTML` 로 목록에 추가, 삭제 버튼은 **이벤트 위임**을 사용해 비동기로 추가된 댓글에도 동작
+- 사용자 입력을 `innerHTML` 로 삽입하므로 HTML 이스케이프 처리 (XSS 방지)
+
+### F1004 도서 분류 필터링 — `GET /books/filter-category/?category=<name>`
+- `index` view : 첫 접속 시 전체 도서 출력 (`?category=` 쿼리로도 필터 가능 → JS 미동작 환경 대비)
+- `filter_category` view : 분류명으로 필터링한 도서 목록 JSON 응답 (빈 값이면 전체)
+- 분류 메뉴를 Bootstrap `nav-pills` 로 재구성, 선택된 분류 강조
+- 스켈레톤 JS 의 `${book.description|truncatechars:180}` 는 Django 템플릿 필터가 JS 안에서 동작하지 않아 문법 오류가 발생 → JS `truncate()` 함수로 대체
+
+### F1005 AI 도서 추천 (심화)
+- `GET /books/<book_pk>/recommend/` : 해당 도서와 유사한 도서 6권 (도서 상세 페이지 하단)
+- `GET /books/recommend/` : 로그인 사용자 맞춤 추천 6권 (내 프로필 페이지 하단)
+
+#### 추천 알고리즘 (`skeleton/books/recommend.py`)
+1. **도서 벡터화** — `제목 + 부제 + 분류 + 저자 + 소개` 텍스트를 벡터로 변환
+   - `GMS_KEY` 가 있으면 GMS(OpenAI) `text-embedding-3-small` 임베딩(1536차원) 사용.
+     947권을 100권 단위로 배치 요청하고 `books/cache/embeddings.json` 에 텍스트 해시와 함께 캐시하여 **최초 1회만 API 호출** (크레딧 절약, 도서 정보가 바뀐 경우만 재계산)
+   - 키가 없거나 API 호출이 실패하면 **문자 bi-gram TF-IDF** 로 자동 대체. 한국어는 조사·어미 변형이 많아 단어 단위보다 문자 bi-gram 이 견고하며, 외부 라이브러리 없이 동작
+2. **유사 도서 추천** — 대상 도서 벡터와 나머지 도서 간 **코사인 유사도** 상위 N개
+3. **사용자 맞춤 추천**
+   - 사용자가 작성한 쓰레드 + 좋아요한 쓰레드의 도서 벡터를 평균 내어 "취향 벡터" 생성
+   - 취향 벡터와 코사인 유사도를 계산하고, 사용자의 **관심 장르** 도서에는 +0.05 가산점
+   - 이미 접한 도서는 제외
+   - 활동 기록이 없으면 관심 장르 도서 중 평점순, 관심 장르도 없으면 전체 인기(평점) 도서로 cold-start 처리
+
+예) 『소년이 온다』 상세 페이지 → 『작별하지 않는다』, 『여수의 사랑』 등 한강 작가의 작품이 상위 추천됨
+
+### 기타 개선
+- 쓰레드 작성 시 AI 커버 이미지 생성(`generate_image_with_openai`)이 실패해도 쓰레드는 정상 저장되도록 예외 처리
+- 존재하지 않는 객체 요청 시 500 대신 404 (`get_object_or_404`)
+
+## 실행 결과
+
+> 각 요구사항 실행 화면을 `docs/` 폴더에 캡처하여 추가하세요.
+
+| 요구사항 | 캡처 |
+| --- | --- |
+| F1001 팔로우 | `docs/F1001.png` |
+| F1002 좋아요 | `docs/F1002.png` |
+| F1003 댓글 | `docs/F1003.png` |
+| F1004 분류 필터링 | `docs/F1004.png` |
+| F1005 추천 | `docs/F1005.png` |
+
+## 프로젝트 관리 (NF1001)
+
+> 아래는 기본 원칙 초안입니다. 팀원과 합의한 내용으로 수정하세요.
+
+### Branch 전략 (GitHub Flow 기반)
+| branch | 용도 |
+| --- | --- |
+| `master` | 배포/제출 가능한 상태만 유지, 직접 push 금지 |
+| `feature/<요구사항번호>-<기능>` | 기능 개발 (예: `feature/F1001-follow`) |
+| `fix/<내용>` | 버그 수정 |
+| `docs/readme` | README 작성 |
+
+- 기능 단위로 branch 생성 → 작업 완료 후 Merge Request → 팀원 리뷰 후 `master` 병합
+- 충돌 발생 시 원인(같은 파일·같은 영역 동시 수정 등)을 분석하여 아래 "트러블슈팅" 에 기록
+
+### Commit 메시지 규칙
+```
+<type>(<요구사항번호>): <내용>
+
+feat(F1001): 유저 팔로우 비동기 처리 구현
+fix(F1004): 필터링 JS 에서 truncatechars 문법 오류 수정
+docs: README 실행 방법 추가
+```
+| type | 의미 |
+| --- | --- |
+| feat | 기능 추가 |
+| fix | 버그 수정 |
+| refactor | 동작 변화 없는 코드 개선 |
+| style | UI/스타일 변경 |
+| test | 테스트 추가 |
+| docs | 문서 |
+
+- commit 시점: 하나의 요구사항(또는 의미 있는 단위) 이 동작하는 상태가 되었을 때
+
+### GitLab commit 내역
+> GitLab 의 commit 내역 스크린샷을 첨부하세요.
+
+### 트러블슈팅
+- 
+
+## 학습 내용
+- **AJAX / JSON** : `JsonResponse` 로 데이터만 응답하고, 클라이언트(Axios) 가 응답을 받아 DOM 의 필요한 부분만 갱신
+- **CSRF** : 비동기 POST 요청 시 `X-CSRFToken` 헤더에 `csrfmiddlewaretoken` 값을 담아 전송
+- **인증 처리** : 비동기 요청에서 `@login_required` 는 로그인 페이지로 302 리다이렉트하므로, JSON 401 응답을 직접 반환하여 클라이언트가 처리하도록 구성
+- **N:1** : `Comment → Thread`, `Thread → Book`, `Book → Category` (ForeignKey, `related_name`)
+- **N:M** : `Thread.likes ↔ User`, `User.followings ↔ User` (`symmetrical=False` 자기 참조), `User.interested_genres ↔ Category`
+- **이벤트 위임** : 동적으로 생성되는 요소(댓글 삭제 버튼) 는 부모 요소에 이벤트를 등록
+- **임베딩 & 코사인 유사도** : 텍스트를 벡터 공간에 표현하여 의미적 유사도로 도서를 추천
+
+## 느낀 점
+> 직접 작성하세요.

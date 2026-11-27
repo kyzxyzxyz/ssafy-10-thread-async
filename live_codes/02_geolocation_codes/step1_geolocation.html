@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>STEP 1 - 현재 위치 위도, 경도</title>
+</head>
+<body>
+  <!-- 현재 위치의 위도, 경도를 콘솔에 출력 -->
+  <script>
+    // 브라우저에게 현재 위치를 요청 (처음 실행 시 위치 권한을 물어봄)
+    navigator.geolocation.getCurrentPosition(
+      // 위치를 가져오는 데 성공하면 실행되는 함수 (pos : 위치 정보)
+      function (pos) {
+        // pos.coords 안에서 위도(latitude), 경도(longitude)만 꺼내기
+        const { latitude, longitude } = pos.coords
+        console.log(`위도: ${latitude}, 경도: ${longitude}`)
+            // 위도: 37.4800384, 경도: 127.008768
+      }
+    )
+  </script>
+</body>
+</html>

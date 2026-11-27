@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>STEP 2 - 내 위치 가져오기</title>
+</head>
+<body>
+  <!-- 위치 불러오기 버튼 / 위도·경도 표시 / 에러 메시지 표시 -->
+  <button id="load-btn">내 위치 가져오기</button>
+  <p id="location"></p>
+  <p id="error"></p>
+
+  <script>
+  // 결과를 표시할 p 태그 선택
+  const locationP = document.querySelector('#location')
+  const errorP = document.querySelector('#error')
+
+  // 위도, 경도를 저장할 변수
+  let lat = null
+  let lng = null
+
+  // 위치를 가져오는 데 성공했을 때 실행할 함수
+  // 위도, 경도를 저장하고 화면에 표시
+  const successCallback = (pos) => {
+    lat = pos.coords.latitude
+    lng = pos.coords.longitude
+    locationP.textContent = `Lat: ${lat}, Lng: ${lng}`
+  }
+  // 실패했을 때 (권한 거부 등) 실행할 함수
+  // 에러 메시지를 화면에 표시
+  const errorCallback = (err) => {
+    errorP.textContent = err.message
+  }
+
+  // 현재 위치를 요청하는 함수 (성공 / 실패 시 실행할 함수를 넘겨줌)
+  const loadLocation = () => {
+    navigator.geolocation.getCurrentPosition(
+      successCallback, errorCallback
+    )
+  }
+
+  // 버튼을 클릭하면 loadLocation 함수 실행
+  document.querySelector('#load-btn')
+    .addEventListener('click', loadLocation)
+  </script>
+</body>
+</html>
