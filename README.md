@@ -155,10 +155,22 @@ docs: README 실행 방법 추가
 - commit 시점: 하나의 요구사항(또는 의미 있는 단위) 이 동작하는 상태가 되었을 때
 
 ### GitLab commit 내역
-> GitLab 의 commit 내역 스크린샷을 첨부하세요.
+![GitLab commit 내역](docs/gitlab_commits.png)
 
 ### 트러블슈팅
-- 
+
+| # | 문제 | 원인 | 해결 |
+| --- | --- | --- | --- |
+| 1 | 분류 필터링 클릭 시 JS 문법 오류로 목록이 갱신되지 않음 | 스켈레톤 `index.html` 의 `${book.description\|truncatechars:180}` — Django 템플릿 필터는 서버 렌더링 시에만 동작하므로 Axios 응답을 다루는 JS 에서는 `\|` 와 `:` 가 문법 오류가 됨 | JS `truncate()` 함수로 대체, `innerHTML` 삽입 전 `escapeHtml()` 로 이스케이프 |
+| 2 | 좋아요 영역 이후 레이아웃이 어긋남 | 스켈레톤 `thread_detail.html` 의 좋아요 영역 `<div>` 가 닫히지 않은 채 제공됨 | 좋아요 UI 를 구현하면서 `</div>` 를 닫아 구조 정리 |
+| 3 | 비로그인 상태에서 좋아요·댓글 요청 시 Axios 가 로그인 페이지 HTML 을 받음 | `@login_required` 는 302 리다이렉트를 반환 → Axios 가 리다이렉트를 따라가 200 HTML 응답으로 처리 | 비동기 view 는 데코레이터 대신 직접 인증을 확인해 JSON 401 반환, 권한 없는 삭제는 403 반환 |
+| 4 | `GMS_KEY` 미설정 시 쓰레드 작성이 500 에러로 실패 | `thread_create` 에서 AI 커버 이미지 생성(`generate_image_with_openai`) 예외가 처리되지 않음 | `try/except` 로 감싸 이미지 생성이 실패해도 쓰레드는 저장되도록 수정 |
+| 5 | API 키가 없으면 추천 기능 자체를 쓸 수 없음 | 임베딩 API 에만 의존하는 구조 | 키가 없거나 호출 실패 시 문자 bi-gram TF-IDF 로 자동 대체, 임베딩은 파일 캐시로 최초 1회만 호출 |
+| 6 | 쓰레드 작성 후 30초 넘게 화면 변화가 없어 멈춘 것처럼 보이고, 버튼을 다시 누를 수 있음 | 커버 이미지 생성(텍스트 → 키워드 → 이미지) 이 동기 요청 안에서 수행됨 | 제출 시 버튼 비활성화·스피너·경과 시간 로딩 표시 추가 |
+| 7 | `pip install` 후에도 `ModuleNotFoundError` 발생 | `pip` 명령이 다른 버전(Python 3.9) 의 pip 를 가리켜 실제 실행하는 Python 3.11 에 설치되지 않음 | `python -m pip` 사용, 프로젝트는 `venv` 로 인터프리터를 고정 |
+| 8 | 제출하면 안 되는 파일이 저장소에 포함될 위험 | 대외비 명세서 PDF, API 키가 든 `.env`, `db.sqlite3`, `venv/`, 생성 이미지(`media/`), 임베딩 캐시(약 29MB) 가 프로젝트 폴더에 함께 존재 | `.gitignore` 에 등록하고, 커밋 전 `git status` 로 스테이징 목록 확인 |
+
+> branch 운영 중 충돌은 발생하지 않았습니다. 이번에는 `master` 에 직접 커밋했기 때문이며, 다음 프로젝트에서는 기능별 branch 와 Merge Request 를 적용할 예정입니다.
 
 ## 학습 내용
 - **AJAX / JSON** : `JsonResponse` 로 데이터만 응답하고, 클라이언트(Axios) 가 응답을 받아 DOM 의 필요한 부분만 갱신
