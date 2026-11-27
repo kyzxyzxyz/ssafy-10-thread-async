@@ -122,18 +122,14 @@ GMS 임베딩(`text-embedding-3-small`) 기반 추천
 
 ## 프로젝트 관리 (NF1001)
 
-> 아래는 기본 원칙 초안입니다. 팀원과 합의한 내용으로 수정하세요.
-
-### Branch 전략 (GitHub Flow 기반)
+### Branch 운영 (실제)
 | branch | 용도 |
 | --- | --- |
-| `master` | 배포/제출 가능한 상태만 유지, 직접 push 금지 |
-| `feature/<요구사항번호>-<기능>` | 기능 개발 (예: `feature/F1001-follow`) |
-| `fix/<내용>` | 버그 수정 |
-| `docs/readme` | README 작성 |
+| `master` | 유일하게 사용한 branch. 스켈레톤 위에 전체 기능 구현, 문서 작성까지 모두 이 branch 에 직접 커밋 후 push |
 
-- 기능 단위로 branch 생성 → 작업 완료 후 Merge Request → 팀원 리뷰 후 `master` 병합
-- 충돌 발생 시 원인(같은 파일·같은 영역 동시 수정 등)을 분석하여 아래 "트러블슈팅" 에 기록
+이번 프로젝트에서는 별도의 기능 branch 를 만들지 않았습니다.
+작업 기간이 짧고, 한 명이 로컬에서 구현한 결과를 바로 반영하는 방식으로 진행했기 때문입니다.
+그 결과 branch 간 충돌은 없었지만, Merge Request 를 통한 코드 리뷰 과정도 거치지 못했습니다.
 
 ### Commit 메시지 규칙
 ```
@@ -153,6 +149,27 @@ docs: README 실행 방법 추가
 | docs | 문서 |
 
 - commit 시점: 하나의 요구사항(또는 의미 있는 단위) 이 동작하는 상태가 되었을 때
+
+### 원칙 점검 (프로젝트 종료 시)
+| 원칙 | 지켜졌는가 | 내용 |
+| --- | --- | --- |
+| commit 메시지에 type 표기 | ✅ | 모든 commit 이 `feat` / `docs` 로 시작 |
+| 요구사항 번호 표기 | △ | 첫 commit 은 F1001~F1005 를 한 번에 묶어 `feat:` 본문에 나열 — 요구사항별로 commit 을 나누지 못함 |
+| 요구사항 번호의 정확성 | ❌ | 쓰레드 커버 이미지 로딩 표시 commit 을 `feat(F1005)` 로 표기했으나, F1005 는 도서 추천이므로 번호가 맞지 않음 |
+| 의미 있는 단위로 commit | △ | 기능 구현 이후 문서 작업은 단위별로 나뉘었지만, 핵심 기능 5개가 하나의 commit 에 들어감 |
+| 기능 branch / Merge Request | ❌ | 사용하지 않음 (위 "Branch 운영" 참고) |
+
+### 다음 프로젝트에서 적용할 branch 전략 (GitHub Flow 기반)
+| branch | 용도 |
+| --- | --- |
+| `master` | 제출 가능한 상태만 유지, 직접 push 금지 |
+| `feature/<요구사항번호>-<기능>` | 기능 개발 (예: `feature/F1001-follow`) |
+| `fix/<내용>` | 버그 수정 |
+| `docs/readme` | README 작성 |
+
+- 요구사항 하나당 branch 하나 → 작업 완료 후 Merge Request → 팀원 리뷰 후 `master` 병합
+- 요구사항별로 commit 을 나누어 번호가 commit 과 1:1 로 대응되도록 함
+- 충돌 발생 시 원인(같은 파일·같은 영역 동시 수정 등) 을 분석하여 트러블슈팅에 기록
 
 ### GitLab commit 내역
 ![GitLab commit 내역](docs/gitlab_commits.png)
